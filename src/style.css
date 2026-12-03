@@ -166,6 +166,21 @@ main { width: min(100vw, 1100px); padding: clamp(6px, 2vw, 24px); }
   .footnote, .menu-credit { margin-top: 8px; font-size: 10px; }
 }
 
+@media (any-pointer: coarse) and (orientation: portrait) {
+  main {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+  .game-row { grid-template-columns: minmax(0, 3fr) minmax(100px, 2fr); }
+  .touch-dpad {
+    width: 100%;
+    max-width: 174px; /* Three 56px targets and two 3px gaps. */
+    grid-template-columns: repeat(3, minmax(44px, 1fr));
+    grid-template-rows: auto;
+  }
+  .touch-dpad .touch-key { width: 100%; height: auto; aspect-ratio: 1; }
+}
+
 @media (any-pointer: coarse) and (orientation: landscape) {
   .game-row, .game-row[data-screen="menu"] {
     grid-template-columns: auto minmax(0, 1fr) auto;

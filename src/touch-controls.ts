@@ -1,4 +1,4 @@
-import { dispatchControl, subscribeControlScreen, subscribePauseOpen, type GameControl } from './controls';
+import { dispatchControl, subscribeControlScreen, subscribePauseOpen, type GameControl } from './controls.ts';
 
 const REPEAT_DELAY_MS = 300;
 const REPEAT_INTERVAL_MS = 140;
@@ -73,13 +73,38 @@ export function installTouchControls(root: HTMLElement, onUserGesture: () => voi
 
     // WebAudio requires a user gesture on mobile; the controls sit outside the canvas.
     onUserGesture();
-    dispatchControl(control);
+    if (control !== 'menu') dispatchControl(control);
+  }
+
+  const pauseButton = root.querySelector<HTMLButtonElement>('[data-control="menu"]');
+  function onPointerUp(event: PointerEvent): void {
+    const button = held.get(event.pointerId)?.button;
+    release(event.pointerId);
+    if (button && button === pauseButton &&
+        button.contains(document.elementFromPoint(event.clientX, event.clientY))) {
+      dispatchControl('menu');
+    }
+  }
+
+  function onPauseClick(event: MouseEvent): void {
+    // Pointer taps are handled on release. Native keyboard and AT clicks have zero detail.
+    if (event.detail === 0 && root.dataset.paused !== 'true') {
+      onUserGesture();
+      dispatchControl('menu');
+    }
+  }
+
+  function onPauseKey(event: KeyboardEvent): void {
+    // Leave native button activation intact without forwarding Space to the game.
+    if (event.key === ' ' || event.key === 'Enter') event.stopPropagation();
   }
 
   const onPointerEnd = (event: PointerEvent): void => release(event.pointerId);
   const onContextMenu = (event: Event): void => event.preventDefault();
   root.addEventListener('pointerdown', onPointerDown);
-  root.addEventListener('pointerup', onPointerEnd);
+  root.addEventListener('pointerup', onPointerUp);
+  pauseButton?.addEventListener('click', onPauseClick);
+  pauseButton?.addEventListener('keydown', onPauseKey);
   root.addEventListener('pointercancel', onPointerEnd);
   root.addEventListener('lostpointercapture', onPointerEnd);
   root.addEventListener('contextmenu', onContextMenu);
@@ -91,7 +116,9 @@ export function installTouchControls(root: HTMLElement, onUserGesture: () => voi
     stopScreenSubscription();
     stopPauseSubscription();
     root.removeEventListener('pointerdown', onPointerDown);
-    root.removeEventListener('pointerup', onPointerEnd);
+    root.removeEventListener('pointerup', onPointerUp);
+    pauseButton?.removeEventListener('click', onPauseClick);
+    pauseButton?.removeEventListener('keydown', onPauseKey);
     root.removeEventListener('pointercancel', onPointerEnd);
     root.removeEventListener('lostpointercapture', onPointerEnd);
     root.removeEventListener('contextmenu', onContextMenu);
