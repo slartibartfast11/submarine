@@ -1,5 +1,8 @@
-import { dispatchControl, subscribeControlScreen, subscribePauseOpen, type GameControl } from './controls.ts';
+import {
+  dispatchControl, keyToControl, subscribeControlScreen, subscribePauseOpen, type GameControl,
+} from './controls.ts';
 
+const GAME_OVER_SPACE_GUARD_MS = 300;
 const REPEAT_DELAY_MS = 300;
 const REPEAT_INTERVAL_MS = 140;
 const REPEATABLE = new Set<GameControl>(['left', 'right']);
@@ -30,9 +33,11 @@ export function installTouchControls(root: HTMLElement, onUserGesture: () => voi
   const resumeButton = root.querySelector<HTMLButtonElement>('.pause-continue');
   const retryButton = root.querySelector<HTMLButtonElement>('.pause-retry');
   const pauseHeading = root.querySelector<HTMLElement>('#pause-heading');
+  let ignoreSpaceUntil = 0;
   const stopPauseSubscription = subscribePauseOpen((open, gameOver) => {
     releaseAll();
     root.dataset.paused = String(open);
+    ignoreSpaceUntil = gameOver ? performance.now() + GAME_OVER_SPACE_GUARD_MS : 0;
     if (overlay) overlay.hidden = !open;
     if (pauseHeading) pauseHeading.textContent = gameOver ? 'GAME OVER' : 'GAME PAUSED';
     if (resumeButton) resumeButton.hidden = gameOver;
@@ -94,9 +99,32 @@ export function installTouchControls(root: HTMLElement, onUserGesture: () => voi
     }
   }
 
+  function onBattleShortcut(event: KeyboardEvent): void {
+    if (root.dataset.screen !== 'battle' || event.defaultPrevented) return;
+    const control = keyToControl(event.code);
+    if (control !== 'menu' && control !== 'sound') return;
+    // Phaser suspends scene input on pause. Keep these shortcuts out of its window queue
+    // so the press that opens a dialog can't also close it.
+    event.stopPropagation();
+    if (!event.repeat) dispatchControl(control);
+  }
+
   function onPauseKey(event: KeyboardEvent): void {
-    // Leave native button activation intact without forwarding Space to the game.
-    if (event.key === ' ' || event.key === 'Enter') event.stopPropagation();
+    if (event.key !== ' ' && event.key !== 'Enter') return;
+    event.stopPropagation();
+    // Don't turn queued missile presses into clicks on the newly focused PLAY AGAIN.
+    if (event.repeat || (event.key === ' ' && event.timeStamp < ignoreSpaceUntil)) {
+      event.preventDefault();
+    }
+  }
+
+  function onDialogClick(event: MouseEvent): void {
+    // Pointer actions already fired on pointerdown. Keep native keyboard and AT activation.
+    if (event.detail !== 0 || overlay?.hidden || !(event.target instanceof Element)) return;
+    const button = event.target.closest<HTMLButtonElement>('button[data-control]');
+    if (!button || button.hidden) return;
+    onUserGesture();
+    dispatchControl(button.dataset.control as GameControl);
   }
 
   const onPointerEnd = (event: PointerEvent): void => release(event.pointerId);
@@ -105,6 +133,9 @@ export function installTouchControls(root: HTMLElement, onUserGesture: () => voi
   root.addEventListener('pointerup', onPointerUp);
   pauseButton?.addEventListener('click', onPauseClick);
   pauseButton?.addEventListener('keydown', onPauseKey);
+  overlay?.addEventListener('keydown', onPauseKey);
+  overlay?.addEventListener('click', onDialogClick);
+  document.addEventListener('keydown', onBattleShortcut);
   root.addEventListener('pointercancel', onPointerEnd);
   root.addEventListener('lostpointercapture', onPointerEnd);
   root.addEventListener('contextmenu', onContextMenu);
@@ -119,6 +150,9 @@ export function installTouchControls(root: HTMLElement, onUserGesture: () => voi
     root.removeEventListener('pointerup', onPointerUp);
     pauseButton?.removeEventListener('click', onPauseClick);
     pauseButton?.removeEventListener('keydown', onPauseKey);
+    overlay?.removeEventListener('keydown', onPauseKey);
+    overlay?.removeEventListener('click', onDialogClick);
+    document.removeEventListener('keydown', onBattleShortcut);
     root.removeEventListener('pointercancel', onPointerEnd);
     root.removeEventListener('lostpointercapture', onPointerEnd);
     root.removeEventListener('contextmenu', onContextMenu);

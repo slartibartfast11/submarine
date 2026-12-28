@@ -103,7 +103,7 @@ Implementation: `beginEntry`, `warpTo`, `hitPlayer` in [`src/scenes.ts`](../src/
 - The button (or **Escape**) opens the overlay. During an active run it offers **CONTINUE**, **SOUND** and **MAIN MENU**. **CONTINUE** or `Esc` resumes; **MAIN MENU** abandons the run. After GAME OVER the overlay offers **PLAY AGAIN**, **SOUND** and **MAIN MENU**, with no **CONTINUE** option.
 - Pausing suspends the Phaser battle scene, so simulation updates, delayed entry/life callbacks and scene tweens do not advance. The DOM overlay remains interactive while the scene is paused.
 - While paused, movement and weapon input are ignored. `Esc` closes the overlay without restarting a finished run. MAIN MENU resumes the scene before returning to the title so shutdown can clean up normally.
-- The overlay is visible for keyboard as well as touch users. Its buttons are managed independently of the scene input clock.
+- The overlay is visible for keyboard as well as touch users. Its buttons and the `Esc` and `M` shortcuts work independently of the scene input clock. Both dialogs ignore repeated activation keys. GAME OVER also ignores Space for the first 300 ms so queued missile presses cannot select **PLAY AGAIN**.
 
 ## Touch layout and lifecycle
 
@@ -127,7 +127,7 @@ Implementation: `beginEntry`, `warpTo`, `hitPlayer` in [`src/scenes.ts`](../src/
 | Title fanfare, stage-clear melody and aircraft audio | `src/scenes.ts`, `src/sound-bank.ts` | `tests/menu-audio.test.mjs`, `tests/level-clear-audio.test.mjs`, `tests/aircraft-audio.test.mjs` |
 | Persistent per-mode high scores | `src/high-scores.ts`, `src/scenes.ts` | `tests/high-scores.test.mjs` |
 | Attract-mode decision-making and occupied cells | `src/demo-controller.ts`, `src/submarine-occupancy.ts`, `src/scenes.ts` | `tests/demo-controller.test.mjs`, `tests/submarine-occupancy.test.mjs` |
-| Pause and touch controls | `src/controls.ts`, `src/touch-controls.ts` | `tests/controls.test.mjs` |
+| Pause and touch controls | `src/controls.ts`, `src/touch-controls.ts` | `tests/controls.test.mjs`, `tests/touch-pause.test.mjs` |
 | Backdrop and destruction glyph timing | `src/backdrop-art.ts`, `src/lcd-background.ts`, `src/debris-art.ts`, `src/debris-timing.ts` | `tests/debris-timing.test.mjs`; visual playtest for artwork |
 
 ## Maintenance contract
